@@ -1,5 +1,11 @@
 # Local PAK inventory
 
+## Assets used by the race renderer
+
+**VERIFIED (installed model and material decode).** The eight combat pickup models and Stopwatch each supply a 256 × 256 symbol. The Tokyo twin streetlamp supplies an intact textured fixture and two flare quads in a separate material. The selected event supplies its placement, and the city supplies the light field and flare settings. [Pickup artwork](POWERUPS.md#track-pickup-artwork) and [streetlamp comparison](MAP_COVERAGE.md#aligned-tokyo-sidewalk-and-streetlamp).
+
+## Archive inventory
+
 **VERIFIED (local directory-table inventory, 2026-10-08):** `blur-assets inventory` read seven archives under the user-owned `Blur/cache` directory. It counted 6,070 file entries totaling 1,950,274,516 declared logical bytes. Duplicate archive paths are counted once per directory entry; directory sentinel records are excluded. The command reads the original archives only and reports extension aggregates without listing filenames or writing payloads.
 
 **VERIFIED (full decoded cache extraction and independent full-corpus decode/hash check, 2026-10-09):** `blur-assets cache` streamed all seven local PAKs into `artifacts/cache/full-install`, namespaced by source archive. It wrote 6,070 files totaling 1,950,274,516 bytes; an independent filesystem enumeration reproduced both totals. A separate Python standard-library reader parsed all seven directories and independently decoded all 6,070 entries across the four observed branches (length-prefixed zlib, raw, zlib, and chunked raw DEFLATE). SHA-256 matched every Rust-produced cache file, totaling 1,950,274,516 bytes, with zero mismatches. Source archives remain read-only, destinations are create-new, and unsafe relative paths are rejected. Cache payloads are derived local data and remain ignored.
@@ -56,7 +62,7 @@
 
 **VERIFIED (decoded local corpus, 2026-10-08):** all 33 `.aid` entries are under level directories and share the four-byte prefix `00 00 C0 40`; bytes following this prefix vary. No format or track-data meaning is inferred.
 
-**VERIFIED (decoded local corpus and executable-led KSLF inspection, 2026-11-15):** The 33 installed AID files span 15 race directories. Suffixes vary with gaps (from `_1` through `_6`); they are filenames, not verified route IDs or complete playable variation counts. Three multiplayer directories contain no AID files in this corpus. Thirty configured Amax route records match installed AID basenames, and the Route post-load callback copies each KSLF record ID into the runtime route lookup-ID field. Three AID names remain unmatched to serialized Route names. The four configured arena tags also lack exact AID basename matches; live selection, aliases and playability remain unknown.
+**VERIFIED (decoded local corpus and executable-led KSLF inspection, 2026-11-15):** The 33 installed AID files span 15 race directories. Suffixes vary with gaps (from `_1` through `_6`); they are filenames, not verified route IDs or complete playable variation counts. Three multiplayer directories contain no AID files in this corpus. Thirty Amax Route records referenced by serialized single-player events match installed AID basenames. The Route callback adds each KSLF Route object to the global vector used by level/AID setup, keyed by its KSLF record ID. Race setup follows the selected event's Route reference, resolves that record ID in the same vector, and writes the Route and referenced City IDs into active state. Three AID names remain unmatched to serialized Route names. The four configured arena tags also lack exact AID basename matches; live menu eligibility, aliases and playability remain unknown.
 
 **VERIFIED (local Ghidra string-xref and decompilation, 2026-10-09):** a level-selection routine conditionally builds a path under `gamedata/levels/` with a `.aid` suffix using the selected level and a second runtime string. This ties the extension to a level-scoped resource lookup, but does not identify the second string's role or the `.aid` payload layout/meaning.
 

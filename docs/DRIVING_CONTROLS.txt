@@ -1,0 +1,70 @@
+BLUR REMAKE   |   RACE CONTROLS
+
+Keyboard                                  Arrow layout (F2)   Original PC layout (race default)
+Accelerate                                Up                 Q
+Brake                                     Down               A (hold to reverse)
+Steer                                     Left / Right       Left / Right
+Handbrake                                 Space              Down
+Cycle held power-up                       E                  Up
+
+Both keyboard layouts
+  R              Reverse under power while held
+  C              Clutch (hold to disengage drive)
+  Z / X          Shift down / up through reverse, neutral and the car's forward gears
+  G / H          Automatic transmission / physical H-pattern shifter
+  V / Tab        Toggle chase distance / hold to look back
+  Delete         Toggle route overview / local map
+  P / F5 / Esc   Pause or resume / restart at the grid / leave race
+  Right Ctrl     Fire selected power-up
+  Left Shift     Fire forward
+  Right Shift    Fire backward
+  Left Ctrl      Drop selected power-up
+  F8             Toggle light gear-change feedback on a compatible wheel
+  Mouse drag     Orbit the chase camera
+  + / -          Change chase distance
+
+Windows wheel
+  Steering and pedals use your saved calibration, or the standard wheel axes.
+  Standard wheels can also supply analog clutch, handbrake and H-pattern gears.
+  Press H to drive with a pattern shifter. Between gates the car is in neutral.
+  In reverse gear, press the accelerator to move backwards.
+  Standard defaults use the paddles to shift. Buttons 1-4 are handbrake,
+  powered reverse, camera and look back. Buttons 5-11 are pause, map zoom,
+  automatic transmission, fire, H-pattern mode, restart and exit.
+  D-pad up/down cycle/drop. D-pad left/right fire forward/backward.
+
+  Launcher 2 calibrates steering and the main pedals. Launcher 6 assigns
+  buttons, D-pad positions, auxiliary pedal axes and shifter gates. Skip any
+  unused action with S. Q cancels without changing the saved bindings.
+  Custom bindings replace the default action buttons. Keyboard stays available.
+  Feedback starts disabled. Pause or loss of focus disables it again.
+  Launcher 3 displays analog levels and held controls for a later hardware test.
+
+Windows gamepad (one standard gamepad, no saved wheel-axis profile)
+  Left stick steers. RT accelerates and LT brakes. A is handbrake and B reverses.
+  LB / RB shift down / up. Click the left stick for automatic transmission.
+  Y changes camera and clicking the right stick looks back. Menu pauses.
+  View zooms the map. X fires. D-pad up/down cycle/drop, left/right fire
+  forward/backward. Keyboard shortcuts also work.
+
+Drive through the floating pickups to fill up to three slots. The bright rim
+marks the selected slot. Use Right Ctrl to fire, the Shift keys for forward
+or backward fire, and Left Ctrl to discard. A Bolt pickup holds three rounds.
+Aim and press fire for each round. Switching slots preserves unused rounds.
+The bar above the slots is health.
+Race opponents follow the route and can collect and use items. Vehicle motion,
+combat presentation and opponent tactics use the remake's preview models.
+
+Checkpoint uses Medium difficulty by default. Collect a Stopwatch to add time.
+The top-right clock turns red below five seconds. Finish before it reaches zero.
+From the course picker, enter a number and optionally easy, medium, hard or
+practice (for example, 12 easy). Practice turns off the deadline.
+
+During a race with opponents, the title shows your position. At the finish,
+Street Races with a single position goal show whether you met that target.
+
+In Destruction, collect Bolts and fire at the colored target cars. The clock
+and points appear on screen. Wrecks add time. The title shows your medal tier.
+
+A well-timed Barge or countershot can stop an incoming attack. Use Bolts,
+Shunts or Barge to clear an enemy Mine before driving into it.

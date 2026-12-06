@@ -15,7 +15,7 @@ Do not commit captures. Put them under `reference/captures/` using the naming ru
 
 - Boot: publisher, developer, legal/profile/storage prompts, intro/attract, press-start/continue states.
 - **VERIFIED (user report, 2026-10-11):** leaving Blur without input switches to a sample/attract video; arrow-key behavior in that video is not a valid gameplay-control check. For Phase 2 driving-scene captures, navigate into and load the race before evaluating input or camera behavior.
-- **VERIFIED (user report, 2026-10-11):** the user cannot interact with Blur through remote access. Continue offline using the existing Tokyo race capture and local assets; do not wait for remote game input. Original-game visual/input parity may need a later user-provided capture if the existing frame is insufficient.
+- **VERIFIED (user report, 2026-10-11):** the user cannot interact with Blur through remote access. This affected that capture session. Later Barcelona and Amboy driving captures are indexed in the [handling ledger](HANDLING.md).
 - Main: every top-level item, signed-out/offline/errors, single-player, multiplayer, friend challenge, stickers/extras.
 - Career: group map locked/unlocked/completed, event grid, race/checkpoint/destruction/one-on-one detail, boss demands, fan target/run state.
 - Garage: showroom, car class/list/details, locked/unlocked, livery/color, mod selection, loadout.
@@ -39,7 +39,13 @@ Measure first changed frame, last moving frame, delays, focus pulse period, easi
 
 ## Image-diff shots
 
-Start with: main menu default/focused; career map; event detail; showroom; load screen; clean race HUD; each power-up active; pause; results. Use exact fixed states and record allowed masked regions. Initial tolerance is **UNKNOWN** until capture noise and codec effects are measured; do not invent a percentage.
+The agreed Barcelona regression set uses five native 1920 × 1080 frames. Score the full frame and right asphalt crop separately against 5/255 mean absolute RGB error. Use the existing private fixtures to rerun this check. [Barcelona image-diff procedure](../tools/image-diff/README.md).
+
+For the Tokyo sidewalk, register stationary storefront features first and compare the same pavement and lamp rectangles. The available original was moving at 125 mph and the remake car was parked. Traffic, the player car and moving effects prevent a full-frame match. [Camera settings and crop coordinates](MAP_COVERAGE.md#aligned-tokyo-sidewalk-and-streetlamp).
+
+For a world pickup, follow the same item from approach through collection at a known speed. Keep the symbol, its halo and the HUD slot visible where possible. Record the item, route, direction and capture frame rate so its size, glow and animation can be compared over time. [Installed artwork and open checks](POWERUPS.md#track-pickup-artwork).
+
+Menu focus, career map, event detail, showroom, loading, pause and results still need their own fixed states and documented tolerances.
 
 ## Handling trace scenarios
 
@@ -54,5 +60,11 @@ Use one stock car and one flat, repeatable straight selected by the human after 
 7. Straight jump with no input, throttle, brake, and steering in air.
 8. Repeat every scenario three times from reset to test determinism/noise.
 
-Trace acquisition order: inspect Amax plugin SDK/logging first; if insufficient, develop an external read-only memory logger from verified structures. Exact operator instructions cannot be honest until that tool exists.
+For the first longitudinal comparison, select the stock Ford Focus RS and Barcelona Oval in original Blur. Keep the game in front. Stop on a clear straight, release the pedals for one second, then hold Q to about 40 mph. Release Q, hold A to a stop and release it before reversing. Stay still for a second. Avoid steering, contact, power-ups and pause. This short run exercises both pedals. Use the longer and repeated scenarios above for the full gate.
 
+On this PC, double-click [Record Focus Run.cmd](../tools/capture/Record%20Focus%20Run.cmd). It opens the installed original or attaches to an existing instance. It waits up to 20 minutes for the selected race, then records up to six minutes in a new private trace. You can run it again after a restart.
+
+For manual setup, start `tools/capture/record_handling.py` with the original game PID, executable module base, installation path, verified private reader, city and route IDs, and a fresh ignored JSONL path. Run with `--help` for the argument names. The local adapter must implement the context manager `open_reader(pid, base, install)` and return a callable that yields the player transform, city and route, or `None` while unavailable. The recorder samples only the selected foreground game and route. Each loss of focus or invalid race starts a new segment. The timestamps measure observation time. OS keyboard states, segment IDs and chassis transforms are available. Game-resolved pedal axes, internal ticks, wheel contacts, damage, gear and RPM still need independent observation.
+
+
+For the Barcelona car-to-car comparison, make one rear bumper tap and one separate side rub, away from barriers, with no power-ups. The local Focus reader records nearby racers within 20 m with a stable racer slot and chassis pose. Keep each contact in one continuous foreground segment so both trajectories can be compared before and after the impact.

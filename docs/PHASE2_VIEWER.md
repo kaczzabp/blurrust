@@ -1,6 +1,10 @@
 # Phase 2 viewer status
 
-## Current state
+## Current renderer checks
+
+**VERIFIED (December 6, packaged build against original captures).** The five Barcelona regression frames pass, with a maximum whole-frame error of 4.503/255 and maximum road error of 4.653/255. In the aligned Tokyo shot the restored streetlamp measures 9.08/255 and the adjacent sidewalk crop measures 6.00/255. [Barcelona gate](#phase-3-barcelona-renderer-gate) and [Tokyo camera, crops and timings](MAP_COVERAGE.md#aligned-tokyo-sidewalk-and-streetlamp).
+
+## Original Phase 2 viewer checks
 
 **ACCEPTED (human visual confirmation, 2026-10-11):** after inspecting the trace-backed Tokyo viewer with the candidate R34 and extracted city/road geometry against the supplied original race screenshots, the user confirmed “It seems right.” This accepts Phase 2's viewer gate: one car, one track, free camera. It does **not** establish renderer parity, a complete semantic track decode, or verified road/material/spawn interpretation; those remain limitations for later work.
 
@@ -472,3 +476,379 @@ When the game is closed, run `pwsh -NoProfile -File tools/capture-phase2-d3d9.ps
 **VERIFIED (stream texture directory path, 2026-11-03):** The source-only albedo block now leads through an ordered directory graph across all 19 installed levels. This reduces the unknown from locating possible stream entries to selecting the entry tier and texture record for a draw. The matched Tokyo sample confirms the correct entry is reachable for 250/250 draws, while ambiguity checks show that a unique one-hop guess can still be wrong. The whole-map textured renderer remains blocked on that selection rule; see `docs/FORMATS.md` for counts and controls.
 
 **VERIFIED (caller-selected eight-byte UV lanes, synthetic and installed-source smokes, 2026-11-05):** `blur-assets` now has opt-in lane-aware variants of the source-draw, named-draw, and named-region diagnostics. They require an eight-byte type-9 binary16 attribute at the caller's offset and expose lane pair 0 or 1; the existing four-byte paths are unchanged. `blur-app --named-textured-region-lanes Blur/levels usa_amboy -214.20317 1453.5803 50 20000 16 1 320 240 artifacts/cache/amboy-lane-region-1.bmp` examined 3,440 candidate draws and emitted one named draw with 120 triangles and the `bigbarrelbarrier01_diff` texture; 246 candidates were skipped for the missing eight-byte layout. Lane 0 and lane 1 produced identical triangle positions but different UVs, and the saved BMPs have different hashes. Tokyo node 23, record 172, range 0, offset 16 likewise produced identical geometry and finite, differing UVs for both lanes. `blur-assets level-draw-named-texture-preview ... <uv-offset> <output.obj> --lane-pair <0|1>` and `blur-app --named-textured-draw-lanes ...` wire the same choice into the OBJ and single-draw render paths. A 19-level scan finds 10,558 transformed named draws and none using a type-9 attribute, so the single-draw named lane path has no positive installed fixture and currently reports an error on the tested Tokyo type-8 vehicle draw; the region path reaches a static named draw. This is a diagnostic UV selection, not evidence of the original shader's lane use, texture addressing, or material parity.
+
+## Phase 3 Barcelona Focus reference
+
+**VERIFIED (original PC frame, graphics replay and installed race data, 2026-11-30).** The reference is Barcelona Oval Speedway, event T1E0, green Ford Focus RS, chase camera, 0 mph, at 1920 × 1080. The private pair uses the final composite from a stationary frame of the original recording and a headless remake render. A live screenshot independently confirms the scene. The player body transform, camera eye and lens come from draws in the same recorded frame. Main-view vertical focal length is 0.784843 times viewport height. The chase camera is about 5.31 course units back at the measured pitch. A moving or damaged car can give different offsets.
+
+**VERIFIED (source and draw comparison).** Barcelona uses the installed hf12 sky panorama, its city fog settings, an exposure of 3.5 in this frame, and the Barca Oval colour lookup. The sky combines squared texture alpha with the city intensity, vertical fog curve and horizon fade. The player paint uses a separate six-face environment in the level render file. The faces of the installed 256 × 256 block-compressed cube agree with all six captured texture faces to within one channel unit on average. The launcher's green uses RGB (83, 211, 83), measured at the face-on end of the original paint ramp. The current paint shader approximates the lighting probe with a filtered level reflection.
+
+**VERIFIED (original Focus submissions and installed model).** The full-size stock Focus in the capture uses the first mesh detail range for its roof, hatch, doors and rear plate. Drawing every range produced overlapping surfaces. The remake now uses those ranges, source normals and material families for the Focus. The other cars have not undergone this draw-by-draw check.
+
+**VERIFIED (original tree submissions, matching installed vertex payloads and rendered comparison).** Both the main geometry stream offset and the per-instance colour stream offset matter. The second stream stores four normalized bytes with red first. Three captured colour buffers match bytes in the Barcelona level stream. The remake uses perspective-correct vertex lighting on supported vegetation materials and a separate UV pair for supported lightmaps. For static road variants using four half-floats in TEXCOORD0, XY addresses the albedo and ZW addresses the lightmap. The nearby scenery uses a 500-unit radius and a source draw budget. Streaming limits still affect distant detail.
+
+**Reproduce the remake camera** from the project directory with the original install configured. The capture destination must be new.
+
+```text
+artifacts/play/blur-app.exe --race-preview T1E0 0 --race-car ford_focusrs_stock 83 211 83 --capture-pose 187.9966 4.171607 11.63713 1.032993 --camera-yaw 0.008328 --camera-target-offset 0.050062 0.000052 -0.070576 --resolution 1920 1080 --capture research/private/focus-new.bmp
+python tools/image-diff/image_diff.py research/private/barca-focus-still-replay-0044100758.png research/private/focus-new.bmp
+```
+
+**VERIFIED (unmasked image-diff).** The native pair includes all 2,073,600 pixels. Mean absolute sRGB error is 0.15777 and root-mean-square sRGB error is 0.22958 on the 0–1 scale. The full-frame metric includes HUD, racers and sky. No image tolerance has passed.
+
+**VERIFIED (Focus plate draw and shadow pass).** The rear registration uses a 256 × 128 embedded texture and the first pair of texture coordinates. The installed model supplies the same plate pixels and the same 42 caster vertices as the original draws. The original combines an overhead contact shadow with a weaker directional shadow. The remake projects the overhead silhouette onto the receiver using the scene depth. Its edge filter approximates the original. With these changes, mean absolute sRGB error falls to 0.15368 and RMS error to 0.22673 at 1920 × 1080.
+
+**VERIFIED (Focus window draw, installed alpha atlas and same-camera comparison).** The window pass binds the 512 × 512 BC3 tier of the model's focusrs-alpha texture. The independent decode and the recorded sampler agree to within 0.02 levels per channel on average. The alpha mask distinguishes opaque markings from clear panes. The playable pass draws the cabin first, then combines glass reflections, markings and the transmitted background. Across a fixed 142 × 44 central rear-window crop, mean absolute RGB error falls from 27.60 to 12.71 on the 0–255 scale. The full-frame mean absolute sRGB error is 0.15318. Spatial probe lighting, damage and the original post-processing still differ.
+
+**VERIFIED (sky and final composite draws).** The Barcelona sky sampler contains the full 2048 × 512 panorama with horizontal wrapping and vertical clamping. The city data sets the vignette weight to 1, grain intensity to 0.05 and grain luminance to 0.5. The final pass converts the square-root scene colour to display gamma before the lookup, then applies film grain and a luminance-dependent vignette. The installed 128 × 128 noise tile agrees with the GPU sampler within 0.3 levels per channel on average. The remake draws these layers before the HUD and uses a deterministic grain phase. Three clear-sky patches improved from mean RGB errors of 11.1, 7.2 and 10.4 to 8.8, 6.1 and 3.5. The native full-frame mean absolute error is 0.15073 and RMS error is 0.22175. Bloom and lens effects are separate original passes.
+
+**VERIFIED (Focus rear lamps and original lens pass).** The two rear lamps are active at rest. The two brake lamps and the centre brake strip use the inactive material state in this shot. The lamp sampler matches the installed Focus BC1 detail atlas byte for byte. Unlit faces use the first UV pair and lit faces combine the second pair with the base. The playable brake input now switches the brake material. The glow and horizontal streak come from two separate red particle textures. Both match their original uploads byte for byte. Projecting each rear lamp mesh's bounds centre reproduces the recorded flare centres within one pixel with the original body transform. The remake applies the two textures to the scene before grading. Its vertical and angular falloff away from the captured view remain approximate. In fixed left and right lamp crops the mean absolute RGB differences fell from 43.8 and 43.7 to 33.4 and 33.3. Full-frame mean absolute error is 0.15010, with RMS 0.22077.
+
+**VERIFIED (rear-view draw, original UI textures and same-position frames).** At 1920 × 1080 the original draws the rear scene to an 864 × 160 target, looking directly back from 0.35 course units above the chassis. The mirror has independent horizontal and vertical focal lengths. The installed UI mask flips this camera image horizontally. The scene receives the city grade, then the HUD adds its two mirrored bezel halves and five green health segments. The remake follows that order with live track geometry and racers. The body tilt, HUD glow and some reflected scenery still differ. The resulting full-frame mean absolute error is 0.13224 and RMS is 0.19149.
+
+**VERIFIED (Barcelona asphalt, rear-view material and Focus headlights).** The foreground road uses different resources for its 2048-square base colour and 1024-square specular mask, even though both belong to the same stream block. The separate 2048-square world normal map, 512-square lightmap and level environment cube supply the other inputs. Each decoded source image agrees with its GPU sampler to within 0.3 channel levels on average. The rear-view pass uses diffuse lighting only. The main view includes the car's front and rear point lights and its three-dimensional headlight projector. Reconstructing the projector from the installed 65,536-byte luminance field and replayed surface normals/depth yields a 0.31-level mean red-channel difference across 357 active samples. The playable version uses its own surface normals and vehicle pose. Full-frame mean absolute error falls from 33.72 to 25.52 levels out of 255, with RMS 44.52. The near-left asphalt crop improves from 28.93 to 4.42. The smaller road crop immediately left of the hatch changes from 25.97 to 26.77. Headlight alignment, surface filtering and scene geometry still affect these patches.
+
+**VERIFIED (Focus stock finish and Barcelona light field).** The vehicle database supplies two paint colours and separate Hermite curves for colour and reflectivity. The generated 512-entry RGBA ramp matches all 2,048 bytes of the original Focus paint sampler. The car interpolates its model normals across each panel. In the recorded shot the closest installed LSPoint references twelve half-float LSData coefficients. Transforming them into the original body frame reproduces all twelve lighting constants within 0.000001. The model's four packed vertex-colour channels govern how much incident light reaches each panel. The sample reader passes on all nineteen installed level companions. A later moving frame has additional light energy. The nearest static sample alone does not reproduce that state.
+
+**VERIFIED (interior, badging and bumper lamps).** The Focus trim and cabin use the installed 1024-square colour atlas. Eight near-detail mesh ranges are matched to original textured submissions, including the hatch, doors, centre console and steering wheel. Its decoded RGB averages less than one channel level of difference from the original sampler. The rear fog lamp is on and the reversing lamp is off in the parked frame. The remake switches the reversing lamp with reverse gear. The 400 by 359 pixel car crop improves from 20.07 to 16.66 mean absolute RGB levels. Roof, hatch and lower rear-body crops improve from 29.88, 18.24 and 17.23 to 23.93, 15.01 and 13.04. The full-frame mean is 25.27 and RMS is 44.38 out of 255.
+
+**UNKNOWN (remaining visual parity).** The fixed camera omits a small roll. Vehicle suspension, damage, detailed materials, directional shadows, other wet asphalt materials, tree billboards, atmosphere, rear-view shading and race HUD still differ. The simulation initializes the other racers and clock independently from the recorded frame. The image comparison includes these differences.
+
+**VERIFIED (Barcelona hillside and static scenery lighting, original frame replay, 2026-11-30).** Stepping the recorded submissions isolates the 320-primitive hillside strip behind the Ferris wheel. Its vertex and index ranges resolve to the installed level draw. Static race sectors now retain the full extent of their submitted geometry. The supported default material reads albedo and material textures by their separate slots in the same stream block, vertex normals, baked lighting, the environment reflection and city depth fog. Replaying the same chase camera at 1920 × 1080 reduces the mean absolute RGB error in the 80 × 41 hillside crop from 40.24 with geometry alone to 19.81 with this lighting. The full-frame mean is 24.71 and RMS is 43.84. Distant tree detail, cube-map filtering, other material variants and dynamic exposure remain **UNKNOWN**.
+
+**VERIFIED (stationary Focus attitude, Barcelona original transform and installed road queries).** Four decoded rim centres locate the wheel contacts. The average axle crossfall and front-to-back grade reproduce the measured side and forward vertical components to within 0.0025 and 0.0007. The body mesh, painted normals, lighting sample, lamps, headlight and shadow now share these axes. In the 400 × 359 car crop the mean RGB difference falls from 16.66 to 12.78, on the hatch from 15.01 to 9.60 and on the bumper from 13.04 to 9.58. The full-frame mean is 24.44. The four-contact plane is a quasi-static approximation. Suspension movement, independent wheel travel and airborne attitude are **UNKNOWN**.
+
+**VERIFIED (Barcelona roadside detail, isolated original submission).** The pale paved verge uses the two-layer detail material. Its 512-square base colour, 1024 × 512 overlay, common black 4 × 4 material and 512-square lightmap occupy five sampler slots. The remake blends both colour and material in linear space using the detail UV and the vertex alpha. The two supported variants share city exposure and depth fog. Replaying the same camera reduces the foreground verge patch error from 95.65 to 4.63 RGB levels and the broader left roadside region from 71.81 to 10.52. Full-frame mean and RMS are 21.16 and 38.71. The comparison includes different HUD content and racers.
+
+**VERIFIED (Barcelona trees, original geometry, shaders and draw order).** The close SpeedTree leaf clusters carry a per-vertex offset from their anchors. The distant tree and grass strips carry a horizontal offset and rotate about the vertical axis toward the eye. Both use a separate vertex colour, the original texture slot, alpha testing and distance-fade coefficients inside their level instance records. Stepping four recorded draws identifies the leaves in the upper left and centre. With the upright foliage, nearby trees replace their distant billboards. The lower-left vegetation patch improves from 23.41 to 12.61 mean RGB levels, the centre canopy from 22.94 to 16.05, and the distant hill from 14.54 to 11.06. The fixed frame averages 19.49 with RMS 36.72. The top-left canopy crop changes from 11.10 to 16.08. Animated wind transforms and exact leaf mip filtering remain **UNKNOWN**.
+
+**VERIFIED (Barcelona sky and post-processing, installed settings and frame replay).** The sky dome has 25 sectors and 25 latitude bands. Interpolating its UV, vertex fog and horizon fade reduced the clear-sky reconstruction error against the original sky-only render from 0.611 to 0.077 RGB levels across the sampled patches. The city bloom threshold curve generates all 256 recorded texels. The four filter levels, feedback, ghost-mask texture and lens colours now feed the playable scene before display gamma, colour lookup and film grain. Using isolated GPU inputs, the horizontal, vertical and reduction filters averaged 0.016, 0.015 and 0.028 levels of error respectively. The original additionally recovers clipped lighting from scene alpha. Omitting that channel during extraction averaged 0.804 levels over 5,184 original scene samples. Frame-history initialization and moving HDR highlights remain **UNKNOWN**. In the 1920 × 1080 finished shot, error fell from 6.98 to 5.18 in the top sky strip and from 4.76 to 3.46 below the mirror. Full-frame mean and RMS are 19.16 and 36.66. A separate HUD glow contributes to the final sky colour.
+
+**VERIFIED (HUD light, two Barcelona frames and isolated render targets).** Blur renders luminous HUD artwork to a black quarter-resolution target. Four successive half-size levels accumulate in colour space. The first reduction has a gain of 1.5. The final sixteenth-resolution target adds to the graded scene and HUD. Adding its recorded pixels to the previous draw reproduces the final shot to within one level, averaging 0.041. The remake feeds the live mirror frame and health segments into this pass. The top sky strip improves from 5.18 to 2.84 mean RGB levels, the lower sky patch from 3.46 to 2.69, and the full frame from 19.16 to 18.82 (RMS 36.60). The side panels and held-item glow still differ.
+
+**VERIFIED (Focus inventory mount, two original transforms).** The three empty slots are textured rectangles behind the bumper. Transforming the six corners at each end of the strips back to vehicle space gives the same positions across both poses to within 0.0001 course units. The remake projects them with the live chase camera, samples the original HUD sheet, applies the recorded tint, and includes the slots in the HUD glow. The bumper and tray crop improves from 12.83 to 6.76 mean RGB levels, the old bottom-edge slot area from 8.70 to 4.44, and the full frame from 18.82 to 18.64 (RMS 36.51). Occupied-slot artwork uses the existing inventory mapping and selection emphasis. Occupied-slot animations and non-Focus mounts remain **UNKNOWN**.
+
+**VERIFIED (Focus plain body materials, model render list and original draws).** The CPModel Scene contains the same typed render-list resources used by the level. The Focus has 115 mesh states and 77 resource instances. The outer exhaust has linear diffuse RGB of 0.084 and front/edge reflectivity of 0.05/0.35. The pipe interiors and lower bumper have zero diffuse and zero front/edge reflectivity. All eight material floats match the original draw constants for the four pipes and the bumper. The remake shades untextured default vehicle materials from these values, the mesh normals, the static level light probe and the environment. The left exhaust crop improves from 9.14 to 1.72 mean RGB levels, the centre diffuser from 9.44 to 2.18, and the 400 × 376 body crop from 11.13 to 9.97. Full-frame mean and RMS are 18.55 and 36.48. The original additionally samples a dynamically populated 8 × 8 light cube at grazing angles. Its generation remains **UNKNOWN**.
+
+**VERIFIED (Barcelona barriers, original geometry, four texture slots and repeated perspective).** The concrete and striped walls use a normal-mapped default material. Each vertex carries a packed normal, tangent and handedness. The remake transforms the tangent frame into world coordinates, reconstructs the sampled normal, and shades the surface with the source material, reflection cube, baked light and depth fog. On the observed wall draw the albedo and normal are 1024 × 256, the material is 512 × 128 and the lightmap is 512 × 512. The 220 × 76 left barrier crop improves from 44.26 to 2.39 mean RGB levels, the 210 × 55 right crop from 49.35 to 4.47, and the 830 × 91 mirror crop from 31.45 to 24.84. The full-frame mean and RMS are 16.38 and 34.44. The simulated racers and other material variants still differ.
+
+**VERIFIED (Focus registration, original Barcelona draw and installed model).** The rear plate uses its texture alpha to blend static body irradiance into an emissive term. The undamaged Focus draw sets the latter to 0.4225. The model supplies the front/edge reflectivity pair of 0.194 and 1.0. The shader adds the city reflection and applies depth fog before display encoding. The 63 × 35 plate crop improves from 38.53 to 15.09 mean RGB levels, the surrounding 100 × 50 crop from 22.74 to 9.00, and the full frame from 16.38 to 16.34 (RMS 34.42). The glyph edges still differ. The emissive response on damaged cars remains **UNKNOWN**.
+
+**VERIFIED (Barcelona opponent assignments and recorded race positions).** The event's first participant is the player. The remaining nineteen vehicle overrides resolve through the race book to Shannon’s Renault Mégane, Nissan Navara, Volkswagen Beetle, Land Rover Defender, Ford Focus RS and Audi S3 models. Street-race opponents with overrides use the installed mesh and share it between repeated assignments. The renderer uses the last available detail range per mesh and the first named stock paint swatch when available. Exact AI livery, detail selection and missing overrides remain **UNKNOWN**. Grid and movement still come from the live simulation.
+
+For the matched still, append `--capture-rival-poses research/private/barcelona-focus-still-rivals.tsv` to the earlier headless command. The optional file contains one whitespace-separated row per rival with slot, x, y, z and heading in radians. A stationary comparison requires every rival slot once. The closest recorded pose of the Focus differs from the submitted model matrix by less than 0.00004 in Euclidean norm across twelve entries. At that sample, the nineteen rivals were 446 to 593 course units from the Focus. Keeping the same camera and installed car models, the road-ahead crop (860,466)–(1380,581) changes from 24.37 mean RGB levels for the initial grid to 15.35 for the recorded positions. Full-frame mean and RMS are 16.47 and 34.56 on the grid, and 16.18 and 34.20 with matched rival positions. This comparison checks rendering. The independent AI trajectories remain unverified.
+
+**VERIFIED (Barcelona grandstands and crane, isolated original submissions and installed stream objects).** In the main colour pass, 102 unambiguous default reflective draws with the opaque state disable alpha testing. Thirteen with the masked state discard alpha values at or below 128. For the baked diffuse variant, twelve opaque and 38 masked draws confirm the same distinction. Both groups cull counterclockwise faces. The baked roof draw uses the albedo, squared lightmap RGB times squared lightmap alpha, depth fog and exposure. It writes premultiplied colour. The earlier black panels wrote depth over holes in the metalwork. The red stripe came from reading a material map as albedo. A streamed mip tier can supply the second texture slot while leaving the first empty. The remake now respects those slot markers and uses the highest available level for each requested slot. Across the 26 captured mip levels of three masked textures, the decoded mean absolute error in each channel is at most one byte level per mip.
+
+**VERIFIED (raster positions and matched 1920 × 1080 replay).** Projecting the roof mesh with the recorded view matrix and integer pixel centres covers all 1,637 changed pixels of its isolated draw in the comparison region. Offsetting both sample coordinates by half a pixel misses 61. The race projection now follows the recorded convention. Relative to the synchronized-rivals build, the grandstand crop (1110,404)–(1270,480) improves from 20.02 to 10.94 mean absolute RGB levels. The crane crop (1300,385)–(1435,462) improves from 31.92 to 13.84. The full-frame mean is 15.64 and RMS is 33.38. The foliage near the seats, some highlights and the HUD still differ. The exact draw-state mapping of other material variants remains **UNKNOWN**.
+
+**VERIFIED (vegetation around the Barcelona seats).** The two installed billboard variants use the same camera-facing geometry and per-vertex illumination. The lightmapped foliage shader keeps its lit RGB independent of opacity. It scales source alpha by 1.1 and applies distance fade before the alpha test. Seven recorded submissions of this variant disable blending, discard alpha values at or below 128 and cull counterclockwise faces. In the same 1920 × 1080 reference frame, the grandstand crop now measures 8.42 mean absolute RGB levels, the crane crop 13.83 and the wider trackside crop (1050,320)–(1650,545) 8.43. Across the whole frame the mean is 15.05 and RMS is 32.83. All measurements use 8-bit RGB.
+
+**VERIFIED (Barcelona street HUD, isolated original draws and installed assets).** The side panels use the installed heavy typeface for their labels and speed. The large position numerals follow the Roman outline font. The smaller lap digits come from the heavy typeface. The radar combines the city overhead texture, the indexed artwork for the selected route and its alternate, and the original mask. Its centre comes from the chase-camera position and the city's map bounds. In the 128 × 128 route target, the main-route coverage overlaps the original by 1,448 of 1,474 pixels in the union. The original HUD glow includes both side panels. Native-data tests exercise the position numeral, speed changes and map zoom. The recorded parked state shows 20/20, lap 0/3, 0 mph and zero fans. Moving fan awards, combo transitions and the HUD on other routes remain **UNKNOWN**.
+
+**VERIFIED (Barcelona asphalt, original material samplers and matched camera).** The asphalt colour and normal use anisotropic filtering with a negative 3/16 mip bias. The specular mask uses a positive one-level bias. The surface reflects the city environment through the material normal. Lighting from the Focus uses a second orientation stored on the asphalt vertices. The remake now interpolates that orientation and samples the original material and cube mip levels. The original chase camera has a small roll in this frame. For reproduction, append `--camera-roll 0.00078455` to the matched stationary command with the recorded rival poses.
+
+**VERIFIED (packaged playable executable and original replay, 1920 × 1080).** Mean absolute differences below are in 8-bit RGB levels per channel. Rectangles use full-frame pixel coordinates with exclusive right and bottom edges.
+
+| Region | Before | Updated |
+| --- | ---: | ---: |
+| Full frame | 15.05 | 7.44 |
+| Position panel (140,65)–(425,385) | 60.03 | 9.48 |
+| Radar and lap panel (1490,53)–(1795,358) | 30.79 | 3.49 |
+| Left asphalt (200,665)–(700,980) | 12.15 | 2.78 |
+| Right asphalt (1200,655)–(1600,970) | 26.02 | 6.37 |
+| Road directly behind the Focus (530,950)–(1380,1080) | 4.90 | 3.39 |
+
+The parked comparison still shows differences in foliage silhouettes behind the position panel, individual asphalt glints and car shading. Other camera positions and moving lighting conditions require independent comparison.
+
+**VERIFIED (Focus glass and rear flares, isolated original submissions).** In the undamaged Barcelona window pass, the installed vertex normals, view direction, occlusion and local lighting vary across the triangles. Normalizing the interpolated directions per pixel removes the visible triangle boundaries. The lens passes draw at 480 × 270 for a 1920 × 1080 race. They sample two red textures through the installed mip chains. Scene bloom is extracted independently, then the lens colour is added to the world before combining it with bloom and applying the city colour grade. The native-data regression samples both light centres and the streak on black. The normalised angular falloff elsewhere remains **UNKNOWN**.
+
+**VERIFIED (183 captured wind samples, installed tree vertices and the projected canopy).** Each tree vertex selects one of four branch rotations and carries a blend weight. The rotated direction has zero homogeneous W and the anchored vertex has W of one. After the weighted blend and projection, the relative branch displacement uses weight divided by one minus weight. The leaf corner has the same homogeneous scale. The full-resolution leaf colour draws use counterclockwise culling, trilinear albedo filtering and the original alpha cutout. The packaged Barcelona scene holds the four branch rotations from the parked sample to the nearest degree. This same 3D pose follows the instances as the camera moves. Wind varies across the recording. The runtime wind clock and independent rotation of leaf corners remain **UNKNOWN**.
+
+**VERIFIED (normal Barcelona wind pose in the packaged build).** The unmasked image comparison passes the 5/255 target for the parked chase view. The default race uses the representative pose without an external wind file. For controlled study of other wind phases, a still capture accepts `--capture-tree-bend <path>` with four rows of Z bend and X sway in radians, in group order. Matching the recorded angles without rounding gives 4.72 mean absolute levels across the frame. The default rounded pose gives 4.74. The earlier HUD and asphalt build measured 7.44.
+
+| 1920 × 1080 region | Earlier build | Packaged build |
+| --- | ---: | ---: |
+| Canopy (420,220)–(780,490) | 24.29 | 4.61 |
+| Rear window (835,632)–(1043,709) | 4.41 | 2.08 |
+| Whole Focus crop (735,563)–(1140,932) | 4.33 | 3.88 |
+| Position panel / radar panel | 9.48 / 3.49 | 4.56 / 3.49 |
+| Left asphalt / right asphalt | 2.78 / 6.37 | 2.78 / 6.36 |
+| Mirror (510,70)–(1390,225) | 18.59 | 18.09 |
+
+The reflected scenery inside the mirror is the largest of the listed residuals. The parked shot passes its numerical target. An existing Barcelona replay frame shows 52 mph, a nearby rival and active blue effects. It provides the next moving-state reference. The moving comparison below aligns the camera and participants.
+
+### Barcelona moving Focus and rear camera
+
+**VERIFIED (52 mph PC replay, vehicle telemetry and graphics draws).** A green Focus follows about 4.1 course units behind the player and a Beetle is ahead. All nineteen rival positions come from the same telemetry sample. The combined pose residual for the player and two nearby rivals is below 0.00008. In the parked and moving graphics captures, the rear camera sits 0.35 units along the player's chassis up axis and looks down its negative forward axis.
+
+**VERIFIED (playable executable and installed Focus assets).** Nearby Focus opponents use the installed detailed body, stock paint lookup, windows, lamps and trim in both cameras. Each car supplies its own transform and local lighting sample. A still capture can set speed from the original HUD without advancing the simulation.
+
+| Mean absolute RGB error at 1920 × 1080 (levels out of 255) | Previous package | Updated package |
+| --- | ---: | ---: |
+| Moving full frame | 32.63 | 21.64 |
+| Moving foreground Focus (180,895)–(890,1080) | 46.88 | 28.99 |
+| Moving roof paint (246,895)–(834,1070) | 47.78 | 28.35 |
+| Moving mirror interior (550,89)–(1350,188) | 180.20 | 13.27 |
+| Parked mirror (510,70)–(1390,225) | 18.09 | 10.14 |
+| Parked full frame | 4.74 | 4.22 |
+
+The mirror-only comparison uses `--race-preview T1E0 0 --race-car ford_focusrs_stock 83 211 83 --capture-pose 188.7641 4.15166 11.92226 1.0233488600745426 --camera-yaw 0.029599286880482856 --camera-target-offset 0.010697908159983172 0.07226816779200007 -0.013044668800000991 --camera-pitch 0.059756827712261124 --camera-roll 0.00022659665611848064 --capture-rival-poses research/private/barcelona-moving-rivals.tsv --capture-tree-bend research/private/barcelona-moving-wind.tsv --resolution 1920 1080 --capture-speed-mph 52 --capture research/private/barcelona-moving-front-glare.bmp`. The comparison is stored locally in `research/private/barcelona-moving-focus-pair.jpg`.
+
+**VERIFIED (isolated original mirror draws and a package comparison).** The blue-white veil over the following Focus appears in a separate headlight flare draw after the mirror scenery and cars. The bound 256 × 256 RGBA texture matches every top-level byte of the installed `graphics/textures/flares/lightflare_diff.texture`. The two front quads sit 0.621 units to either side, 0.415 above the chassis origin and 2.021 forward. Each quad spans 2.4 units and shifts 0.6 units toward the eye. Its contribution depends on the lamp's facing direction, the texture alpha and scene depth. Adding this pass reduced moving mirror error from 178.73 to 13.27 and full-frame error from 30.64 to 21.64. The parked frame remains pixel-identical to the chassis-mounted camera build. **UNKNOWN** how the original derives each lamp's visibility over time. The remake uses the measured unobstructed Focus intensity and tests depth per pixel. The blue arcs in the main view are separate from these mirror flares.
+
+**HYPOTHESIS (detail switching).** Two body lengths is the remake's working cutoff. The installed-asset regression checks the detailed binding at the measured close distance and the distant binding at parked-reference distance. Intermediate original switching distances remain **UNKNOWN**. Applying a second copy of the player's headlight projector increased moving asphalt error from 37.62 to 44.29. The playable build retains the measured player projector. Moving suspension, transient illumination and electrical effects remain open.
+
+### Barcelona Shock hit lighting
+
+**VERIFIED (installed pickup definitions, moving PC graphics recording and packaged remake).** The Beetle ahead of the Focus is the tenth opponent slot. Three point lights follow its body during a Shock hit. The world positions in the original road-lighting pass agree with the installed offsets transformed by the Beetle's body matrix within 0.001 course units. The lamps have a radius of 10 and different colour curves. Sampling the installed curves at 0.7598 seconds reproduces all nine recorded RGB components within 0.002. For the player the installed hit effect delays those lights by 0.1 seconds. Unshielded Shock contact starts the animation in live races.
+
+The original road pass weights each light by its angle to the surface normal and one minus squared distance divided by squared radius. The lighting target saturates per channel. The remake applies this to textured road surfaces using the live racer position and heading. Nearby non-player cars currently use their heading without suspension tilt for these light mounts.
+
+| Moving Barcelona RGB error at 1920 × 1080 | Before | With hit lighting |
+| --- | ---: | ---: |
+| Full frame | 21.64 | 20.05 |
+| Right asphalt (1300,620)–(1910,930) | 37.62 | 21.41 |
+| Asphalt beside the Beetle (1240,635)–(1400,715) | 60.60 | 22.88 |
+| Player crop (800,594)–(1086,770) | 38.02 | 39.04 |
+
+To reproduce this pass add `--capture-shock-hit 10 0.7598` to the moving capture command and select a fresh output path. The parked package capture remains byte-identical. The full-frame and enlarged road comparison is stored locally in `research/private/barcelona-shock-road-comparison.jpg`.
+
+**VERIFIED (installed model and original spark draw).** The contact sparks use a 512 × 2048 lightning atlas. The decoded top level of `shocksparks02.model` differs from the original sampler by at most one level per RGB channel, with identical alpha. The recorded spark meshes match the model's 42-, 44- and 41-triangle mesh sections. **UNKNOWN** how closely their transforms, UV animation, body lighting and Shock domes can be reproduced across the effect's lifetime. Those visible effects remain outside this lighting comparison.
+
+### Barcelona Shock fields and Focus reflections
+
+**VERIFIED (installed Shock models and clips, original PC replay, and packaged renderer).** The moving Barcelona capture uses the recorded camera, chassis poses and 52 mph HUD at 1920 × 1080. The comparison supplies six field placements, sizes and animation ages. During play the simulation supplies these values when Shock fires. Unshielded contact starts a separate animation on the struck racer. Sampling the installed contact clips at 0.7598 seconds reproduces all eight visible spark transforms and their texture scroll in the recorded draw. Sparks and track fields are depth-tested against the race scene.
+
+**VERIFIED (original replay with a single field’s geometry omitted, compared with the same omission in the remake).** In the region (680,219)–(1060,560), the nearest field’s lit-pixel masks have 92.7% intersection over union using a luminance change greater than 12. Comparing the two on/off RGB differences gives mean absolute error 3.86 on a scale of 0–255. A separate replay suppresses the struck Beetle’s shell and spark draws. In the region above it (850,200)–(1600,535), removing the remake’s hit effect gives 93.4% overlap at a luma increase greater than 12. This measures the airborne branches at that instant. The remake’s hit switch also removes the associated lamps, so the same comparison does not isolate geometry on the car body or the road.
+
+| Mean absolute sRGB error, 0–255 | Earlier package | Current package with gameplay lighting | Current package with recorded vehicle light samples |
+| --- | ---: | ---: | ---: |
+| Moving full frame | 20.05 | 11.24 | 10.43 |
+| Foreground Focus roof (246,895)–(834,1070) | 28.35 | 6.25 | 2.19 |
+| Player car (800,594)–(1086,770) | 39.04 | 13.99 | 8.26 |
+
+**VERIFIED (controlled lighting comparison).** Gameplay builds an 8 × 8 reflection cube per car from scene lights and combines it with the installed environment reflection. Supplying the recorded vehicle light samples further reduces the two car errors in the table. The parked full frame still passes at 4.22. The moving frame exceeds the working full-frame target of 5. **UNKNOWN** how closely live reflections and the complete Shock sequence match across other cameras and times. The struck rival’s paint and nearby asphalt also visibly differ in this frame.
+
+Reproduce the moving comparison using the moving capture command, the recorded chassis file with `--capture-rival-poses research/private/barcelona-moving-chassis.tsv`, `--capture-shock-fields research/private/barcelona-moving-fields.tsv` and `--capture-shock-hit 10 0.7598`. Add `--capture-light-probes research/private/barcelona-vehicle-light-probes.tsv` for the diagnostic column. The local side-by-side image is `research/private/barcelona-shock-focus-comparison.jpg`.
+
+## Moving Barcelona paint, Beetle and asphalt
+
+**VERIFIED (1920 × 1080 original PC replay, installed model and particle resources, packaged remake).** The comparison uses the same 52 mph chase frame, including the following green Focus and the Beetle struck by Shock. The nearby Beetle uses its detailed exterior mesh, weathered paint, scratch mask, cracked glass and lamp/trim atlas. The three lamps have distinct body-space mounts. Barcelona's installed car-light settings supply the warm highlight in the reflection cube. The road receives the headlights of nearby opponents even when their body is outside the camera view. Its point lights are selected on an eight-by-four screen grid, with at most twelve per tile. The replay's 32 tile draws and the car texture bindings were checked independently of the final image.
+
+**VERIFIED (isolated original particle draws and camera pass).** The short white streaks across the asphalt come from the struck car. The remake instantiates three emitters from the installed Shock effect and samples the original particle texture. For this single-frame comparison the fixture restores both endpoints, width and colour of 63 visible particles. The camera pass blurs the environment while maintaining sharp car silhouettes. Eleven road and horizon sample points were checked. The comparison also restores the recorded car poses, damage coverage, headlight gains, brake state, scene lights, wind, Shock age and camera motion. Paint lighting is computed in the renderer for the primary column. An independent diagnostic substitutes recorded body lighting in the last column. No screenshot is used to draw the scene.
+
+| Mean absolute sRGB error, 0–255 | Before | Packaged renderer | Recorded body lighting |
+| --- | ---: | ---: | ---: |
+| Full moving frame | 11.24 | 6.32 | 6.09 |
+| Player Focus (800,594)–(1086,770) | 13.99 | 6.25 | 3.97 |
+| Following Focus roof (246,895)–(834,1070) | 6.25 | 2.42 | 1.96 |
+| Beetle (1080,533)–(1190,640) | 57.72 | 12.76 | 11.21 |
+| Asphalt (1300,620)–(1910,930) | 21.12 | 7.26 | 7.26 |
+
+**VERIFIED (original vertex state, two damage texture uploads and packaged A/B).** The Beetle's two-dimensional profile supplies height and morph weight at each body column. The three-dimensional grid supplies local displacement and scratch coverage. The detailed car applies the installed position and normal deltas before lighting. The controlled capture restores both grids. Moving gameplay estimates deformation from the racer's remaining health. Adding the two-stage deformation reduced the Beetle error from 13.41 to 12.76, and from 11.78 to 11.21 with recorded lighting.
+
+**HYPOTHESIS (checked against withheld neighboring frames).** Nearby moving point lights contribute to the car's diffuse light over successive render frames. The renderer estimates this contribution from distance and the previous light positions. Exact temporal selection and the balance of reflected and diffuse light during Shock remain open. The parked frame passes at 4.18. The moving frame remains above the working target of 5. Residuals are visible on the Beetle's rear body and in the distribution of light on the asphalt. In a separate diagnostic, passing the original scene through the remake's post-processing still leaves a road error of 3.79. This does not isolate a single source of the remaining difference.
+
+To reproduce locally, use the moving capture command with `--capture-rival-poses research/private/barcelona-moving-damaged-frame.tsv`, `--capture-tree-bend research/private/barcelona-moving-wind.tsv`, `--capture-shock-fields research/private/barcelona-moving-fields.tsv` and `--capture-shock-hit 10 0.7598`. For the last column, also pass `--capture-light-probes research/private/barcelona-moving-native-car-lights.tsv`. The comparison image is `research/private/barcelona-moving-paint-beetle-road.jpg`.
+
+
+### Barcelona rear lighting and temporal verification
+
+**VERIFIED (same original PC replay frame and 1920 × 1080 release build).** The rear lighting comparison uses the 52 mph Barcelona Oval chase shot, 0.7598 seconds into a Shock hit. The camera, damage, braking, spark geometry and film grain phase come from the recording. Thirteen preceding scene states over 0.398 seconds supply temporal bloom. The renderer shades each frame from installed geometry and materials. The parked control measures 4.145. Values below are mean absolute RGB differences on the 0–255 scale. The acceptance limit remains 5.
+
+| Region | Earlier estimated lighting | Current estimated lighting | Earlier recorded vehicle lighting | Current recorded vehicle lighting |
+| --- | ---: | ---: | ---: | ---: |
+| Full frame | 6.317 | 5.163 | 6.088 | 4.802 |
+| Beetle rear | 12.764 | 7.682 | 11.212 | 4.911 |
+| Right asphalt | 7.259 | 4.966 | 7.259 | 4.966 |
+| Player Focus | 6.254 | 5.828 | 3.966 | 3.031 |
+| Following Focus roof | 2.419 | 1.611 | 1.957 | 0.307 |
+
+**VERIFIED (isolated original draws and shader inputs).** The printed body uses its second UV set for dents and scratches. The cracked windows have a separate normal map and favour a sharper mip level. The combined rear lamp draw uses a half-strength emissive input in this frame. Streaks from Shock use four textured triangles with depth-tested, perspective-correct coordinates. Sampling the streak and distorted shell atlases at their projected mip levels reproduces the spread of light around the rear glass. The asphalt receives the preceding flashes through bloom. Colour grading combines lens light and bloom before its display and colour lookup.
+
+The Beetle crop is x=1080–1189 and y=533–639. The asphalt crop is x=1300–1909 and y=620–929. The local comparison image is `research/private/barcelona-phase3-rear-road.jpg`. Use the preceding moving command with `--capture-rival-poses research/private/barcelona-moving-lights-final.tsv` and `--capture-preroll research/private/paint-road-stages/lights-history.tsv`. Add `--capture-light-probes research/private/barcelona-moving-native-car-lights.tsv` to restore the per-car lighting used for the last column. A preroll row contains seconds before the terminal frame, car position and heading, camera eye, yaw, pitch and roll, then the two relative files for the racers and Shock fields. Rows run from oldest to newest.
+
+**UNKNOWN.** The dynamic lighting estimate during unrestricted play still differs on the struck Beetle. Live lighting through the full Shock sequence and on other circuits remains unverified.
+
+## Hardware race rendering
+
+**VERIFIED (Windows launcher option 1, RTX 3050 Laptop GPU, Vulkan).** The Barcelona Focus race draws the track, sky, distant cars and healthy opaque vehicle meshes on the GPU. The CPU composites glass, damaged bodywork, sprites and HUD elements. The GPU applies camera motion, scene and HUD glow, and the city colour grade. The window stays at 1280 × 800 while the internal render size follows recent frame times. The live mirror updates up to 20 times per second. Fixed captures use the requested resolution and refresh the mirror each frame.
+
+A 360-frame run under throttle, including presentation in the race window, averaged 27.0 FPS. Median frame time was 33.92 ms, the 95th percentile was 52.75 ms and the slowest frame was 395.13 ms. The internal resolution ended at 480 × 300. Initial scenery preparation and the first frame took 29.06 seconds, measured separately. The former software renderer took 3.87 seconds per frame at the original 1280 × 800 setting. These measurements compare the two launcher configurations.
+
+The launcher chooses the graphics adapter automatically. Set `BLUR_RACE_RENDERER=software` to select the software renderer. Fixed captures default to software and accept `BLUR_RACE_RENDERER=gpu` for hardware comparisons. Set `BLUR_RACE_BENCHMARK=360` before opening the launcher to run a repeatable, windowed race benchmark using the selected course and car options. The benchmark drives forward for two simulation ticks per rendered frame and returns to the launcher.
+
+**VERIFIED (same 1920 × 1080 moving Barcelona frame).** Mean absolute RGB error uses the original eight-bit channels and the crops specified above.
+
+| Vehicle lighting at the comparison frame | Whole frame | Beetle rear | Right asphalt | Player Focus |
+| --- | ---: | ---: | ---: | ---: |
+| Recorded vehicle lighting | 4.771 | 4.905 | 4.923 | 3.037 |
+| Recorded diffuse lighting and runtime reflections | 4.896 | 5.066 | 4.923 | 4.215 |
+| Runtime vehicle lighting | 5.136 | 7.676 | 4.923 | 5.848 |
+
+The replay uses the same poses, Shock fields and preceding frame history for all three runs. Restoring only the diffuse lighting closes most of the Beetle gap (7.676 to 5.066). Restoring the reflection map brings it to 4.905. That build exceeded the target of 5 on both cars. The local side-by-side with runtime lighting is `research/private/barcelona-gpu-comparison.jpg`.
+
+### Barcelona Shock lighting and launcher resolution
+
+**VERIFIED (matched 1920 × 1080 GPU frame, 52 mph, 0.7598 seconds after impact).** Errors are mean absolute differences across the eight-bit RGB channels. The same original frame, crop boundaries and camera are used for both builds.
+
+| Runtime vehicle lighting | Whole frame | Beetle rear | Right asphalt | Player Focus |
+| --- | ---: | ---: | ---: | ---: |
+| Previous GPU build | 5.136 | 7.676 | 4.923 | 5.848 |
+| Updated GPU build | 4.775 | 4.944 | 4.934 | 3.033 |
+
+The parked GPU control measures 4.122 across the full frame. Reproducing the control requires the stationary rival file and the recorded camera roll of 0.00078459 radians in addition to the earlier still command.
+
+**VERIFIED (original graphics recording, adjacent frames and installed city settings).** Car paint receives the preceding frame’s point lights, vehicle positions and headlamp states. Each channel has a city-defined diffuse gain and limit. The road projector and the beam that illuminates another car have different falloff. The static light probe blends as the car crosses the track. The reflection cube uses a wider point-light radius, a cubic angular profile and a shared brightness multiplier per texel. The next Shock field up the course contributes to reflections even when the recorded road pass omits its lights.
+
+The comparison uses recorded motion, brake and source-lamp states, damage, effect timing and camera inputs. Both cars’ diffuse lighting and reflection maps are calculated during rendering. The three coordinates in each optional leading `probe <slot> <x> <y> <z>` row are world positions along the approach. They warm the same installed track probes that a driven race samples. Use the earlier moving capture command with `barcelona-moving-source-final.tsv` and `paint-road-stages/source-approach-history.tsv` in the private capture directory. The private image pair is `research/private/barcelona-beetle-shock-comparison.png`.
+
+**HYPOTHESIS (stationary and moving Barcelona reflection-cube comparison).** The effective strength of the city key light is estimated from the parked cube. Its level-dependent occlusion and the live automatic headlamp response throughout an entire race remain unverified.
+
+**Earlier adaptive launcher benchmark (RTX 3050 Laptop GPU, Vulkan).** At 1280 × 800, the launcher drew the HUD at window resolution and bilinearly enlarged a scene with a 640 × 400 minimum. Over 360 moving frames it averaged 27.6 FPS, with a median of 33.96 ms and a 95th percentile of 49.25 ms.
+
+### Native 1080p race rendering
+
+**VERIFIED (packaged Windows launcher, 2026-12-02).** Options 1 and 5 request a borderless 1920 × 1080 race. An explicit race resolution fixes the world and HUD at that size throughout the race. Direct race runs with no explicit resolution retain adaptive scene scaling. The Barcelona option 1 window measured 1920 × 1080 client pixels at desktop origin (0, 0) on the 1080p display. The 360-frame moving run reported a 1920 × 1080 scene on the RTX 3050 Laptop GPU using Vulkan. It averaged 7.4 FPS (134.77 ms per frame), with a median of 126.67 ms and a 95th percentile of 209.90 ms.
+
+**VERIFIED (updated packaged Windows race, same event, car, 360 frames and native resolution).** The RTX 3050 Laptop GPU on Vulkan averaged 10.8 FPS (92.37 ms) with a median of 84.85 ms, 95th percentile of 145.15 ms and slowest frame of 209.49 ms. The same run used two simulation ticks per rendered frame and finished at the same car position. A preceding development build with the same optimizations averaged 11.0 FPS. Both fall short of the working 60 FPS target of 16.67 ms per frame.
+
+Profiling the first part of the drive measured about 18 ms spent unpacking the mapped terrain targets. Copying contiguous rows into CPU memory in bulk reduced this to about 6 ms in short instrumented runs. The renderer also distributes glass and Shock triangles across independent row bands in original draw order. The motion filter uploads one masked depth sample per 2 × 2 block, reducing the depth transfer at 1080p from 16,588,800 to 2,073,600 bytes. The mirror now reuses the bezel and samples its rear view once for both the main image and bloom. Remaining full-frame GPU readbacks and CPU-side actor, effect and HUD drawing still consume frame time.
+
+### Barcelona driving before Shock
+
+**VERIFIED (three original PC replay frames and matched native 1920 × 1080 GPU captures, 2026-12-02).** The Focus moves between the three sampled camera positions. The original HUD reads 3 mph in all three. Each remake frame uses the player chassis and chase camera from that original draw. Rival locations come from the nearest player-position sample in the simultaneous vehicle log. This is a fixed-state visual comparison using the race renderer. Vehicle handling, exact rival timing, the pickup-slot animation, and prior bloom and grain states are not controlled by this comparison.
+
+| Original replay sample | Whole frame | Player Focus crop | Right asphalt crop |
+| --- | ---: | ---: | ---: |
+| First | 7.961 | 4.322 | 10.908 |
+| Middle | 6.694 | 3.743 | 10.808 |
+| Last | 6.723 | 3.746 | 10.670 |
+
+The error is mean absolute RGB difference on the 0–255 scale, over the same crop coordinates as the Shock comparison. In the middle sample the software renderer also measures 10.921 on the asphalt. The original and remake road align at zero offset in a search of plus or minus four pixels horizontally and vertically. A two-pixel Gaussian blur still leaves 9.69 levels of road error. This identifies a brightness difference that persists after smoothing fine texture detail.
+
+**VERIFIED (original replay immediately before and after the shadow draw).** The original uses scene depth to project the Focus shadow mask. That pass darkens the right asphalt by 6.118 RGB levels on average before the final grade. At pixel (1600, 820) the scene changes from (123, 124, 122) to (107, 107, 106). The original renders the 42-vertex caster once from overhead and once from a distant light. The distant projection has strength 0.2282 here and 0.0809 in the parked control. The current remake projects the overhead silhouette. The runtime rule for the second light’s strength needs verification before reproducing it across positions. The local comparison is `research/private/native-clean-comparison-1202.jpg`; its left column is the original. The three capture inputs and replay outputs share the private `native-clean-` prefix.
+
+### Barcelona Focus sun shadow and GPU presentation
+
+**VERIFIED (installed Barcelona city settings, static vehicle light field and original PC graphics recording).** The second light projects the installed caster from the city's car-shadow sun onto the chassis contact plane. For each RGB channel, add the light probe's constant coefficient to the dot product of its directional coefficients and the unit vector from car to sun. Sum the channels and multiply by the authored sun intensity. On this straight the resulting strengths are 0.22818, 0.22366 and 0.08088. All three are within 0.00002 of the original draws. The mask fades toward its perimeter and with receiver height. The overhead contact cast remains separate.
+
+**VERIFIED (five matched 1920 x 1080 captures from the packaged GPU renderer).** The table uses mean absolute RGB error on an 8-bit scale. The right asphalt rectangle extends from (1300,620) to (1910,930), with the upper bounds excluded. The target is 5. The three 3 mph frames retain the previously documented nearest available rival poses.
+
+| Original shot | Previous right asphalt | Current right asphalt | Current whole frame |
+| --- | ---: | ---: | ---: |
+| 3 mph, first | 10.908 | 4.645 | 6.524 |
+| 3 mph, middle | 10.808 | 4.513 | 5.112 |
+| 3 mph, last | 10.670 | 4.358 | 5.084 |
+| 52 mph, Shock | 4.934 | 4.707 | 4.649 |
+| Parked | | 3.212 | 3.780 |
+
+The 52 mph Focus and Beetle rear crops measure 3.014 and 4.991. The software renderer measures 4.495 on the middle asphalt crop. The local comparison image is `research/private/native-sun-delivery-comparison.png`. Original Blur is on the left. The lower row shows the full-resolution road crop.
+
+**VERIFIED (two 360-frame moving runs from the packaged option 1 command, RTX 3050 Laptop GPU, Vulkan).** The main colour targets stay on the device through scene composition, camera motion, city grading, HUD glow and native window presentation. Healthy detailed car glass, rear lamps, overhead contact shadows and pickup billboards render on the GPU. Software materials and effects request depth for the areas they cover. CPU-drawn foreground and HUD elements submit transparent layers. The small rear-view target still uses a readback. An explicit image capture reads the final colour buffer.
+
+| Run at native 1920 x 1080 | Frames presented by GPU | Mean FPS | Median frame | 95th percentile | Slowest frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 360/360 | 20.5 | 42.45 ms | 86.26 ms | 126.42 ms |
+| Repeat | 360/360 | 20.0 | 43.73 ms | 81.66 ms | 536.43 ms |
+
+The preceding 360-frame build averaged 10.8 FPS. The repeat run also produced an independent desktop capture of the foreground race window, including the mirror, HUD and pickups. The 60 FPS frame budget is 16.67 ms. Frame pacing, remaining CPU drawing and the three pre-Shock whole-frame comparisons remain open in Phase 3.
+
+### Barcelona rear-view mirror and native frame timing
+
+**VERIFIED (native GPU instrumentation, moving Barcelona street race).** The rear camera keeps its 864 x 160 colour and depth targets on the GPU. Its 20 Hz simulation clock controls when the mirror updates. The installed mask and flipped rear image are composited into both the main image and the source for city bloom. In a 220-frame instrumented run, the mirror refreshed 176 times with zero rear depth transfers. Damage materials and remaining CPU-drawn particles can still request depth for the small screen areas that they cover. Saving a screenshot explicitly reads the finished image.
+
+The GPU also draws the Shock meshes, vehicle lens flares and ordinary Focus paint and glass. The HUD uses the same simulation tick as the world and can draw concurrently. The final image uses the native swap chain.
+
+**VERIFIED (five matched 1920 x 1080 captures from the packaged renderer).** The table reports mean absolute error per 8-bit RGB channel against original Blur. The asphalt crop runs from (1300,620) to (1910,930) and the mirror crop including its bezel runs from (500,35) to (1424,260). Upper bounds are exclusive. All five road samples meet the target of 5.
+
+| Original Barcelona shot | Right asphalt | Mirror and bezel | Whole frame |
+| --- | ---: | ---: | ---: |
+| 3 mph, first | 4.645 | 8.970 | 6.524 |
+| 3 mph, middle | 4.513 | 8.878 | 5.112 |
+| 3 mph, last | 4.358 | 8.734 | 5.084 |
+| 52 mph, Shock | 4.707 | 10.308 | 4.642 |
+| Parked | 3.212 | 8.185 | 3.780 |
+
+In the 52 mph shot, the Focus crop measures 3.016 and the rear of the Beetle measures 4.856. The reflected car still differs in its front lighting and grille detail. The matched original and remake are in the private comparison image `research/private/native-mirror-final-comparison.png`.
+
+**VERIFIED (two 360-frame moving runs and one 1080-frame moving run from the packaged option 1 command, RTX 3050 Laptop GPU, Vulkan).** Measurements include rendering and presentation after scenery loading and the first frame. All three runs rendered at native 1920 x 1080 throughout.
+
+| Run | GPU presentations | Mean FPS | Median frame | 95th percentile | Slowest frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 360/360 | 54.4 | 17.14 ms | 22.98 ms | 134.32 ms |
+| Repeat | 360/360 | 54.6 | 17.01 ms | 20.08 ms | 350.13 ms |
+| Extended | 1080/1080 | 55.9 | 17.04 ms | 21.77 ms | 106.29 ms |
+
+The previous packaged build averaged 20.5 and 20.0 FPS on this benchmark. Testing a separate deadline-based window limiter produced 54.7 and 54.2 FPS without a consistent improvement, so the launcher retains its existing 60 FPS limiter. Sustained 16.67 ms delivery, lighting on the reflected car and the three pre-Shock whole-frame comparisons remain open in Phase 3.
+
+### Phase 3 Barcelona renderer gate
+
+**VERIFIED (2026-12-03, packaged GPU renderer and the original PC graphics recording).** The five agreed chase shots pass the full-frame renderer gate. The limit is mean absolute sRGB error of 5 levels per RGB channel on the 0 to 255 scale. Each comparison includes every one of the 2,073,600 pixels. The separate right-asphalt check uses the same limit and the existing rectangle from (1300,620) up to (1910,930), exclusive.
+
+| Original shot | Whole frame | Right asphalt |
+| --- | ---: | ---: |
+| Parked Focus | 3.780 | 3.212 |
+| 3 mph, tray flash | 3.941 | 4.645 |
+| 3 mph, folded slots | 3.825 | 4.513 |
+| 3 mph, opening slots | 3.935 | 4.358 |
+| 52 mph, Shock | 4.642 | 4.707 |
+
+The original draws all three empty inventory cards at the same mount during the initial flash. The centre width grows from 0.425 to 0.600 vehicle units, then returns to 0.425. The vertex tint brightens to white and falls back to purple. After a pause the outer cards swing apart. The chase view and HUD emission use the same timed geometry and tint. The benchmark build also retains each detailed car's local reflection cube, pose binding and glass index buffer across frames. Both cameras keep their native render targets when track scenery streams in.
+
+The pre-Shock fixtures supply the four branch rotation pairs and the time since the tray reveal began, measured from the original graphics submissions. They also supply the recorded camera and player chassis. The fixture still uses the nearest available rival poses. The parked and Shock fixtures keep their documented inputs. All five images come from the normal race renderer. For live driving, the preview starts the tray clock with the running street race. **UNKNOWN** how the original selects the reveal trigger in other race states. Live vegetation still uses the representative branch pose. The larger differences in the reflected grille and headlights remain visible in the Shock shot.
+
+Run `py -3 tools/image-diff/verify_barcelona.py` from the repository with Pillow available. The runner reads the local, ignored `research/private/phase3-barcelona-shots.json`, renders five new BMPs from the packaged executable and calls the same `image_diff.py --max-mae` entry used by Make for every pair. It reports failure if any whole frame or road crop exceeds 5. Each run creates a fresh private directory containing the frames and a machine-readable report.
+
+**VERIFIED (two 1080-frame moving benchmarks, RTX 3050 Laptop GPU, Vulkan).** The native swap chain presented all 2160 frames at 1920 x 1080. The table excludes initial scenery loading and includes presentation. VSync paces native presentation. The software window retains its 60 FPS timer.
+
+| Run | Mean FPS | Median frame | 95th percentile | Slowest frame |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 61.1 | 15.18 ms | 26.57 ms | 122.91 ms |
+| 2 | 61.9 | 14.54 ms | 25.59 ms | 383.55 ms |
+
+Frame-time spikes remain reproducible. The renderer gate establishes parity on the agreed Barcelona samples. Other tracks, live effect timing and broader HUD coverage remain on the feature ledger. Phase 4 measures handling against original fixed-step state and inputs.
+
+## Close car detail and uncapped native presentation
+
+**VERIFIED (installed model checks and packaged Barcelona runs).** The race loads the first geometry range of each component for close cars and the last range for distant rivals. The distance is measured from the player, with a threshold of 2.5 vehicle lengths and a minimum of 8.5 metres. The main and rear-view cameras share the selection. Street opponents and Destruction targets use the same loader. The GPU prepares both meshes at race load and skips off-screen body draws.
+
+The installed check opened 80 named cars and the fallback. Every close body had more triangles than its distant model and contained material-bearing surfaces. For example, the stock Camaro had 67,449 close and 16,801 distant triangles. The model's sampler references now select the principal applicable textures for paint, trim, windows and lamps. Secondary textures, unusual material variants and original-game visual comparisons across the roster remain open.
+
+On the Focus, the clear front lamp covers expose the textured bulbs and reflectors. The front side panes no longer sample the windshield decal. An installed-data test checks both lamp assemblies. A front three-quarter capture of the previous and current remake shows the change at the same camera pose.
+
+**VERIFIED (packaged real-time benchmark, RTX 3050 Laptop GPU, Vulkan).** The launcher requests uncapped presentation, and the software window has no frame timer. The benchmark ran the green stock Focus from the Barcelona grid with full throttle using the gameplay simulation clock, at native 1920 x 1080. All 4,320 measured frames used the GPU swap chain. Initial loading is excluded. The 1% low is calculated from the mean duration of the slowest 1% of frames in each run.
+
+| Run | Average FPS | 1% low FPS | Median frame | 95th percentile | Slowest frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 99.2 | 16.8 | 8.89 ms | 15.38 ms | 488.05 ms |
+| 2 | 97.1 | 13.9 | 9.03 ms | 15.17 ms | 497.39 ms |
+
+Both measured runs averaged above 60 FPS. A half-second hitch persisted, and the 144 FPS target remains open. These timings cover the Barcelona start and approach on this adapter.
+
+**VERIFIED (five matched original Barcelona captures).** The largest whole-frame mean absolute error was 4.524/255 during Shock. The largest road-crop error was 4.645/255 at the first pre-Shock pose. All five met the existing 5/255 limit for both measurements.
+
+## Spectator cards, wheel materials and edge smoothing
+
+**VERIFIED (Barcelona static draw records, texture levels and same-camera captures).** The grandstand uses a vertex-lit diffuse effect with an alpha-tested colour pass. Its spectator atlas contains opaque people and transparent space around them. The renderer now uses the authored mip levels, per-vertex light and opacity test, including the depth write. A fixed camera inside the stands shows the concrete steps and rails through the gaps between spectators. The installed regression checks the material assignment on every spectator triangle in the test region.
+
+**VERIFIED (vehicle sampler bindings and original parked Barcelona wheel draws).** The tyre wall, tread, brake disc and number plate are scene textures selected per mesh. The front and rear Focus plates share the same source artwork. Trim, lamps and windows now also retain the available authored mip levels. The original Focus issues three stationary wheel batches per corner in addition to the rim in the body mesh. The remake follows the vehicle-to-wheel reference and uses its front and rear scales and mounting depths together with the configured physics track widths and wheelbase. The stock Focus reference gives a scale of 0.547 and lateral hub distances of 0.833 m at the front and 0.838 m at the rear. The geometry test checks every attached Focus triangle and its axle. All 80 named installed cars gained detailed wheel faces. The fallback model remains available.
+
+Wheel rotation uses signed travel divided by the rolling radius of the appropriate axle. Front wheels also follow the existing steering joints. Brake calipers remain fixed relative to the steering assembly. Tyre slip, suspension travel at individual wheels and the conditions for drawing the separate alloy disc still require direct visual comparisons.
+
+**VERIFIED (native graphics test and packaged captures).** The scene pass estimates coverage at a diagonal corner before drawing the HUD and film grain. At an ideal diagonal crossing the two pixel edges halfway, the covered corner contributes one eighth of a pixel. A graphics test checks both sides of a diagonal, a straight edge and the HUD pass.
+
+All five packaged 1920 x 1080 reference comparisons met the existing 5/255 limit on both the whole frame and right asphalt. The maxima were 4.550/255 for the whole frame during Shock and 4.653/255 for the road at the first pre-Shock pose. In the parked comparison, the mean display luma (weighted encoded RGB, 0 to 255) was 70.05 in Blur and 68.79 in the remake. Mean HSV saturation was 25.17% and 25.25% respectively. The green tailgate at (833,747) to (900,786) measured 72.35 and 72.34 luma. These are matched Barcelona measurements. Other lighting conditions still need original-game comparisons.
+
+**VERIFIED (two 2,160-frame runs from the packaged Barcelona launcher, RTX 3050 Laptop GPU, native 1920 x 1080).** All 4,320 frames used GPU presentation with the real-time simulation clock and full throttle. The runs averaged 72.9 and 72.6 FPS, with 1% lows of 13.5 and 11.4 FPS. Median times were 12.30 and 11.94 ms, 95th percentiles 21.02 and 21.71 ms, and worst frames 496.05 and 507.79 ms. The previous packaged benchmark averaged 97.1 to 99.2 FPS. The runs are uncapped, and include different stretches of the course when the frame rate varies. The 144 FPS target and long frames remain open.
+
+## Car detail distance and tree streaming
+
+**VERIFIED (packaged Barcelona race, RTX 3050 Laptop GPU).** The high-detail opponent model now appears at sixteen vehicle lengths. The previous cutoff was two and a half lengths. Both models are prepared before the start. The GPU shares identical body vertices and applies the installed position and normal morphs, paint wear and glass damage during live collisions. Captured spatial damage grids retain their separate per-cell response.
+
+A fixed-step 720-frame run with 20 racers ended at the same track position for each comparison. At native 1920 × 1080 the previous package averaged 64.8 FPS. The updated renderer averaged 81.7 FPS at eight lengths, 85.3 at sixteen lengths and 81.5 with detailed cars at every distance. The sixteen-length cutoff is a remake performance choice. In two uncapped 2,160-frame real-time runs, averages were 99.1 and 93.5 FPS, 1% lows were 17.8 and 24.6 FPS, and worst frames were 490 and 335 ms respectively. All 4,320 frames used the GPU swap chain. Long frames and the 144 FPS target remain open.
+
+**VERIFIED (installed Barcelona tree atlas and draw records).** The distant tree cards now use the installed alpha mip chain. At the 8 × 8 level, 20 texels exceed the cutout threshold, compared with seven from the previous box filter. The loader admits branches and leaves by tree instance, and finishes the sectors inside its radius even when they exceed 12,000 draw records. At the sampled Barcelona sector overlap, 12,614 records were present. The original LOD fade curves still select the nearby tree or its distant card. The exact tree and bend seen by the player remain unidentified.
+
+**VERIFIED (five native Barcelona reference frames).** In parked, pre-Shock 5, pre-Shock 24, pre-Shock 48 and Shock order, full-image mean absolute errors were 3.735, 3.890, 3.777, 3.891 and 4.500 on the 0–255 scale. Asphalt errors were 3.216, 4.653, 4.528, 4.376 and 4.634. Each passed the limit of 5.
